@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Marauder Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-900 text-slate-100">
+  <div class="max-w-7xl mx-auto p-6">
+    <h2 class="text-2xl font-semibold mb-4">Marauder Control</h2>
+
+    <div class="flex flex-wrap gap-3 mb-6">
+      <button class="px-4 py-2 rounded bg-emerald-500 hover:bg-emerald-600" onclick="scan()">Scan AP</button>
+      <button class="px-4 py-2 rounded bg-amber-500 hover:bg-amber-600" onclick="stop()">Stop</button>
+      <button class="px-4 py-2 rounded bg-slate-600 hover:bg-slate-700" onclick="clearView()">Clear</button>
+    </div>
+
+    <h3 class="text-xl font-medium mb-3">Networks found</h3>
+    <div class="overflow-x-auto rounded-lg border border-slate-700 mb-4">
+      <table class="min-w-full text-sm text-slate-100" id="ssidTable">
+        <thead class="bg-slate-800">
+          <tr>
+            <th class="px-4 py-2 text-left font-semibold">SSID</th>
+            <th class="px-4 py-2 text-left font-semibold">MAC(s)</th>
+            <th class="px-4 py-2 text-left font-semibold">Cypher</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800">
+        </tbody>
+      </table>
+    </div>
+
+    <pre id="log" class="mt-4 bg-black/70 border border-slate-800 rounded p-3 text-xs font-mono overflow-auto h-64"></pre>
+  </div>
+
+  <script src="https://cdn.socket.io/4.0.0/socket.io.min.js"></script>
+
+  <script>
+  // Connect to the Socket.IO server (same host/port as Flask)
+  var socket = io();
+
+  // --------------------------------------------------------------------------
+  // Raw log handling: show raw serial text inside <pre id="log">
+  // --------------------------------------------------------------------------
+  socket.on("log", function (data) {
+    var log = document.getElementById("log");
+    log.innerHTML += data;
+    log.scrollTop = log.scrollHeight;
+  });
+
+  // --------------------------------------------------------------------------
+  // Processed data handling: SSID -> { macs: [...], cyphers: [...] }
+  //
+  // The backend emits an "aps" event with a payload of the form:
+  // {
+  //   ssid_map: {
+  //     "MiWifi": { macs: ["AA:BB:...", "11:22:..."], cyphers: ["WPA2"] },
+  //     "OtraRed": { macs: ["..."], cyphers: ["Open"] }
+  //   }
+  // }
+  //
+  // Here we simply rebuild the full table on each update.
+  // --------------------------------------------------------------------------
+  socket.on("aps", function (payload) {
+    var ssidMap = payload.ssid_map || {};
+    var tbody = document
+      .getElementById("ssidTable")
+      .getElementsByTagName("tbody")[0];
+
+    // Vaciar el cuerpo de la tabla
+    tbody.innerHTML = "";
+
+    // Crear una fila por SSID
+    Object.keys(ssidMap).forEach(function (ssid) {
+      var info = ssidMap[ssid] || {};
+      var macs = info.macs || [];
+      var cyphers = info.cyphers || [];
+
+      var row = document.createElement("tr");
+      var ssidCell = document.createElement("td");
+      var macCell = document.createElement("td");
+      var cypherCell = document.createElement("td");
+      ssidCell.className = "px-4 py-2";
+      macCell.className = "px-4 py-2";
+      cypherCell.className = "px-4 py-2";
+      ssidCell.textContent = ssid;
+      macCell.innerHTML = macs.join(", ");
+      cypherCell.textContent = cyphers.join(", ");
+      row.appendChild(ssidCell);
+      row.appendChild(macCell);
+      row.appendChild(cypherCell);
+      tbody.appendChild(row);
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // Button actions: perform HTTP requests to the backend
+  // --------------------------------------------------------------------------
+  function scan() {
+    fetch("/scan");
+  }
+
+  function stop() {
+    fetch("/stop");
+  }
+
+  function clearView() {
+    // Clear the local view (log + table) immediately
+    var log = document.getElementById("log");
+    log.innerHTML = "";
+
+    var tbody = document
+      .getElementById("ssidTable")
+      .getElementsByTagName("tbody")[0];
+    tbody.innerHTML = "";
+
+    // Ask the backend to clear its state and the device-side scan
+    fetch("/clear");
+  }
+  </script>
+</body>
+</html>
+

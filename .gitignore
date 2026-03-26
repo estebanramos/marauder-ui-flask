@@ -1,0 +1,17 @@
+# Python cache / compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment(s)
+marauder-env/
+venv/
+env/
+
+# IDE/editor files
+.vscode/
+.cursor/
+
+# OS files
+.DS_Store
+
